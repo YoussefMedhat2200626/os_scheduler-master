@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.text.Font?>
+
+<AnchorPane prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/25" xmlns:fx="http://javafx.com/fxml/1" fx:controller="cpuscheduler.SchedulerController">
+   <children>
+      <ComboBox fx:id="schedulerComboBox" layoutX="532.0" layoutY="23.0" prefWidth="150.0" />
+      <TableView fx:id="processTable" layoutX="23.0" layoutY="23.0" prefHeight="362.0" prefWidth="479.0">
+         <columns>
+            <TableColumn fx:id="pidColumn" prefWidth="75.0" text="pid" />
+            <TableColumn fx:id="arrivalColumn" prefWidth="105.0" text="arrival time" />
+            <TableColumn fx:id="burstColumn" prefWidth="96.0" text="burst time" />
+            <TableColumn fx:id="remainingColumn" prefWidth="105.0" text="remaining time" />
+            <TableColumn fx:id="priorityColumn" prefWidth="87.0" text="priority" />
+         </columns>
+      </TableView>
+      <Button fx:id="startStaticBtn" layoutX="703.0" layoutY="23.0" mnemonicParsing="false" text="Start Static" />
+      <Button fx:id="startLiveBtn" layoutX="794.0" layoutY="23.0" mnemonicParsing="false" text="Start Live" />
+      <Button fx:id="addProcessBtn" layoutX="723.0" layoutY="285.0" mnemonicParsing="false" prefHeight="27.0" prefWidth="109.0" text="Add Process">
+         <font>
+            <Font size="14.0" />
+         </font></Button>
+      <AnchorPane fx:id="ganttContainer" layoutX="23.0" layoutY="435.0" prefHeight="110.0" prefWidth="857.0" />
+      <TextField fx:id="pidInput" layoutX="699.0" layoutY="89.0" />
+      <TextField fx:id="arrivalInput" layoutX="701.0" layoutY="136.0" />
+      <TextField fx:id="burstInput" layoutX="701.0" layoutY="180.0" />
+      <TextField fx:id="priorityInput" layoutX="699.0" layoutY="222.0" />
+      <Label layoutX="554.0" layoutY="88.0" prefHeight="27.0" prefWidth="91.0" text="Process Id">
+         <font>
+            <Font size="18.0" />
+         </font>
+      </Label>
+      <Label layoutX="554.0" layoutY="222.0" prefHeight="27.0" prefWidth="91.0" text="Priority ">
+         <font>
+            <Font size="18.0" />
+         </font>
+      </Label>
+      <Label layoutX="557.0" layoutY="179.0" prefHeight="27.0" prefWidth="97.0" text="Burst time">
+         <font>
+            <Font size="18.0" />
+         </font>
+      </Label>
+      <Label layoutX="554.0" layoutY="135.0" prefHeight="27.0" prefWidth="103.0" text="Arrival time">
+         <font>
+            <Font size="18.0" />
+         </font>
+      </Label>
+      <Button fx:id="clearTableBtn" layoutX="519.0" layoutY="360.0" mnemonicParsing="false" text="Clear Table" />
+   </children>
+</AnchorPane>
