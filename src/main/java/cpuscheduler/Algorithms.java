@@ -2,11 +2,13 @@ package cpuscheduler;
 
 import eu.dariolucia.jfx.timeline.Timeline;
 import eu.dariolucia.jfx.timeline.model.TaskLine;
+import eu.dariolucia.jfx.timeline.model.TaskItem;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.scene.control.TableView;
 import javafx.util.Duration;
 
+import java.time.Instant;
 import java.util.*;
 
 public class Algorithms {
@@ -48,6 +50,7 @@ public class Algorithms {
             }
 
             int[] currentTime = {0};
+            _schedulerController.updateLiveTime(0);
 
             PauseTransition tick = new PauseTransition(Duration.seconds(1));
 
@@ -56,6 +59,7 @@ public class Algorithms {
                 if (workingProcesses.isEmpty()){
                     _schedulerController.startStaticBtn.setDisable(false);
                     _schedulerController.startLiveBtn.setDisable(false);
+                    _schedulerController.liveStopped();
                     tick.stop();
                     return;
                 }
@@ -101,6 +105,7 @@ public class Algorithms {
                 if (p == null)
                 {
                     currentTime[0]++;
+                    _schedulerController.updateLiveTime(currentTime[0]);
                     tick.play();
                     return;
                 }
@@ -109,6 +114,7 @@ public class Algorithms {
                 controller.updateGanttBlock(p, currentTime[0]);
                 p.setRemainingTime(p.getRemainingTime() - 1);
                 currentTime[0]++;
+                _schedulerController.updateLiveTime(currentTime[0]);
 
                 // Update UI table
                 for (Process original : table.getItems()) {
@@ -136,6 +142,7 @@ public class Algorithms {
                     Platform.runLater(() -> {
                         _schedulerController.startStaticBtn.setDisable(false);
                         _schedulerController.startLiveBtn.setDisable(false);
+                        _schedulerController.liveStopped();
                     });
                 }
 
@@ -161,7 +168,213 @@ public class Algorithms {
 
     // Priority Preemptive
     public void priorityPreemptive(List<Process> processes, int mode, Timeline timeline, TableView<Process> table) {
-        // TODO
+        List<Process> sortedProcesses = new ArrayList<>(processes);
+        sortedProcesses.sort(Comparator
+                .comparingInt(Process::getArrivalTime)
+                .thenComparingInt(Process::getPriority)
+                .thenComparingInt(Process::getPid));
+
+        if (mode == 0) {
+            TaskLine cpuTaskLine = (TaskLine) timeline.getItems().getFirst();
+            cpuTaskLine.getItems().clear();
+
+            List<Process> workingProcesses = new ArrayList<>();
+            for (Process process : sortedProcesses) {
+                workingProcesses.add(new Process(process.getPid(), process.getArrivalTime(), process.getBurstTime(), process.getPriority()));
+            }
+
+            int currentTime = 0;
+            while (true) {
+                Process selectedProcess = null;
+                for (Process process : workingProcesses) {
+                    if (process.getRemainingTime() > 0 && process.getArrivalTime() <= currentTime) {
+                        if (selectedProcess == null
+                                || process.getPriority() < selectedProcess.getPriority()
+                                || (process.getPriority() == selectedProcess.getPriority()
+                                && (process.getArrivalTime() < selectedProcess.getArrivalTime()
+                                || (process.getArrivalTime() == selectedProcess.getArrivalTime()
+                                && process.getPid() < selectedProcess.getPid())))) {
+                            selectedProcess = process;
+                        }
+                    }
+                }
+
+                if (selectedProcess == null) {
+                    boolean finished = true;
+                    for (Process process : workingProcesses) {
+                        if (process.getRemainingTime() > 0) {
+                            finished = false;
+                            break;
+                        }
+                    }
+                    if (finished) {
+                        break;
+                    }
+                    currentTime++;
+                    continue;
+                }
+
+                updateGanttBlock(timeline, selectedProcess, currentTime);
+                selectedProcess.setRemainingTime(selectedProcess.getRemainingTime() - 1);
+                currentTime++;
+            }
+            return;
+        }
+
+        TaskLine cpuTaskLine = (TaskLine) timeline.getItems().getFirst();
+        cpuTaskLine.getItems().clear();
+
+        List<Process> workingProcesses = new ArrayList<>();
+        for (Process process : sortedProcesses) {
+            workingProcesses.add(new Process(process.getPid(), process.getArrivalTime(), process.getBurstTime(), process.getPriority()));
+        }
+
+        int[] currentTime = {0};
+        _schedulerController.updateLiveTime(0);
+        PauseTransition tick = new PauseTransition(Duration.seconds(1));
+
+        tick.setOnFinished(_ -> {
+            if (workingProcesses.isEmpty()) {
+                _schedulerController.startStaticBtn.setDisable(false);
+                _schedulerController.startLiveBtn.setDisable(false);
+                _schedulerController.liveStopped();
+                tick.stop();
+                return;
+            }
+
+            if (table.getItems().size() > workingProcesses.size()) {
+                for (Process newProcess : table.getItems()) {
+                    boolean exists = false;
+                    for (Process existing : workingProcesses) {
+                        if (existing.getPid() == newProcess.getPid()) {
+                            exists = true;
+                            break;
+                        }
+                    }
+
+                    if (!exists) {
+                        Process copy = new Process(newProcess.getPid(), newProcess.getArrivalTime(), newProcess.getBurstTime(), newProcess.getPriority());
+                        workingProcesses.add(copy);
+                        if (copy.getArrivalTime() < currentTime[0]) {
+                            copy.setArrivalTime(currentTime[0]);
+                            int adjustedArrival = currentTime[0];
+                            for (Process original : table.getItems()) {
+                                if (original.getPid() == copy.getPid()) {
+                                    original.setArrivalTime(adjustedArrival);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                workingProcesses.sort(Comparator
+                        .comparingInt(Process::getArrivalTime)
+                        .thenComparingInt(Process::getPriority)
+                        .thenComparingInt(Process::getPid));
+            }
+
+            Process selectedProcess = null;
+            for (Process process : workingProcesses) {
+                if (process.getRemainingTime() > 0 && process.getArrivalTime() <= currentTime[0]) {
+                    if (selectedProcess == null
+                            || process.getPriority() < selectedProcess.getPriority()
+                            || (process.getPriority() == selectedProcess.getPriority()
+                            && (process.getArrivalTime() < selectedProcess.getArrivalTime()
+                            || (process.getArrivalTime() == selectedProcess.getArrivalTime()
+                            && process.getPid() < selectedProcess.getPid())))) {
+                        selectedProcess = process;
+                    }
+                }
+            }
+
+            if (selectedProcess == null) {
+                boolean finished = true;
+                for (Process process : workingProcesses) {
+                    if (process.getRemainingTime() > 0) {
+                        finished = false;
+                        break;
+                    }
+                }
+
+                if (finished) {
+                    Platform.runLater(() -> {
+                        _schedulerController.startStaticBtn.setDisable(false);
+                        _schedulerController.startLiveBtn.setDisable(false);
+                        _schedulerController.liveStopped();
+                    });
+                    tick.stop();
+                } else {
+                    currentTime[0]++;
+                    _schedulerController.updateLiveTime(currentTime[0]);
+                    tick.play();
+                }
+                return;
+            }
+
+            updateGanttBlock(timeline, selectedProcess, currentTime[0]);
+            selectedProcess.setRemainingTime(selectedProcess.getRemainingTime() - 1);
+            currentTime[0]++;
+            _schedulerController.updateLiveTime(currentTime[0]);
+
+            for (Process original : table.getItems()) {
+                if (original.getPid() == selectedProcess.getPid()) {
+                    original.setRemainingTime(selectedProcess.getRemainingTime());
+                    break;
+                }
+            }
+            table.refresh();
+
+            boolean finished = true;
+            for (Process process : workingProcesses) {
+                if (process.getRemainingTime() > 0) {
+                    finished = false;
+                    break;
+                }
+            }
+
+            if (finished) {
+                Platform.runLater(() -> {
+                    _schedulerController.startStaticBtn.setDisable(false);
+                    _schedulerController.startLiveBtn.setDisable(false);
+                    _schedulerController.liveStopped();
+                });
+                tick.stop();
+            } else {
+                tick.play();
+            }
+        });
+
+        tick.play();
+    }
+
+    private void updateGanttBlock(Timeline timeline, Process process, int currentTime) {
+        if (process.getRemainingTime() <= 0) {
+            return;
+        }
+
+        TaskLine cpuTaskLine = (TaskLine) timeline.getItems().getFirst();
+        String processName = String.valueOf(process.getPid());
+
+        TaskItem lastBlock = null;
+        for (TaskItem item : cpuTaskLine.getItems()) {
+            if (item.getName().equals(processName)) {
+                lastBlock = item;
+            }
+        }
+
+        if (lastBlock != null) {
+            int startTime = (int) lastBlock.getStartTime().getEpochSecond();
+            int endTime = startTime + (int) lastBlock.getExpectedDuration();
+            if (currentTime == endTime) {
+                cpuTaskLine.getItems().remove(lastBlock);
+                cpuTaskLine.getItems().add(new TaskItem(processName,
+                        Instant.ofEpochSecond(startTime), lastBlock.getExpectedDuration() + 1, 0));
+                return;
+            }
+        }
+
+        cpuTaskLine.getItems().add(new TaskItem(processName,
+                Instant.ofEpochSecond(currentTime), 1, 0));
     }
 
     // Round Robin
