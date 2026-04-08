@@ -172,13 +172,12 @@ public class SchedulerController {
 
         // 3. Parse (with defaults)
         int arrival;
-        if (arrivalText.isEmpty()) {
-            arrival = isLiveRunning ? currentTime : 0;
+        if (isLiveRunning) {
+            arrival = currentTime;
+        } else if (arrivalText.isEmpty()) {
+            arrival = 0;
         } else {
             arrival = Integer.parseInt(arrivalText);
-            if (isLiveRunning && arrival < currentTime) {
-                arrival = currentTime;
-            }
         }
 
         int burst = Integer.parseInt(burstText);
@@ -194,13 +193,16 @@ public class SchedulerController {
 
         // 5. Clear fields
         pidInput.setText(String.valueOf(pidInt));
-        arrivalInput.clear();
+        if (!isLiveRunning) {
+            arrivalInput.clear();
+        }
         burstInput.clear();
         priorityInput.clear();
     }
 
 
     private void runStatic() {
+        liveStopped();
         String selected = schedulerComboBox.getValue();
         switch (selected) {
             case "FCFS" -> algorithms.fcfs(0, processTable, timeline, this);
@@ -213,9 +215,7 @@ public class SchedulerController {
             case "Priority (Non-Preemptive)" -> {
 
             }
-            case "Priority (Preemptive)" -> {
-
-            }
+            case "Priority (Preemptive)" -> algorithms.priorityPreemptive(processTable.getItems(), 0, timeline, processTable);
             case "Round Robin" -> {
 
             }
@@ -223,7 +223,7 @@ public class SchedulerController {
     }
 
     private void runLive() {
-
+        liveStarted();
         startStaticBtn.setDisable(true);
         startLiveBtn.setDisable(true);
 
@@ -239,9 +239,7 @@ public class SchedulerController {
             case "Priority (Non-Preemptive)" -> {
 
             }
-            case "Priority (Preemptive)" -> {
-
-            }
+            case "Priority (Preemptive)" -> algorithms.priorityPreemptive(processTable.getItems(), 1, timeline, processTable);
             case "Round Robin" -> {
 
             }
@@ -268,7 +266,6 @@ public class SchedulerController {
         }
 
         TaskLine cpuTaskLine = (TaskLine) timeline.getItems().get(0);
-
         // Find existing block
         TaskItem existingBlock = null;
         for (TaskItem item : cpuTaskLine.getItems()) {
@@ -297,6 +294,26 @@ public class SchedulerController {
     void addFullBlock(String processName, int startTime, int duration) {
         TaskLine cpuTaskLine = (TaskLine) timeline.getItems().get(0);
         cpuTaskLine.getItems().add(new TaskItem(processName, Instant.ofEpochSecond(startTime), duration, 0));
+    }
+
+    void updateLiveTime(int time) {
+        currentTime = time;
+        if (isLiveRunning) {
+            arrivalInput.setText(String.valueOf(time));
+        }
+    }
+
+    void liveStarted() {
+        isLiveRunning = true;
+        updateLiveTime(0);
+        arrivalInput.setDisable(true);
+    }
+
+    void liveStopped() {
+        isLiveRunning = false;
+        currentTime = 0;
+        arrivalInput.setDisable(false);
+        arrivalInput.clear();
     }
 
 }
